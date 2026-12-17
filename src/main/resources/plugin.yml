@@ -1,0 +1,16 @@
+name: NKPlayerkit
+main: com.nk.playerkit.NKPlayerkit
+version: 1.0.0
+api-version: '26.3'
+description: Kit GUI plugin with shulker icons, cooldowns and easy kit creation
+commands:
+  kit:
+    description: Open the kit menu
+    aliases: [kits]
+permissions:
+  nkplayerkit.use:
+    default: true
+  nkplayerkit.admin:
+    default: op
+  nkplayerkit.kit.free:
+    default: true
