@@ -1,0 +1,14 @@
+# NKPlayerkit config
+gui:
+  title: "&8&lKits"
+  rows: 4
+  filler: true
+auto-give-free-kit-on-first-join: false
+messages:
+  prefix: "&8[&bKits&8] &7"
+  no-permission: "&cYou don't have access to this kit yet. Rank up!"
+  on-cooldown: "&cThis kit is on cooldown: &f%time%"
+  already-claimed: "&cYou already claimed this kit (one-time only)."
+  claimed: "&aYou claimed the %kit% &akit!"
+  inventory-full: "&eYour inventory is full, the extra items were dropped on the ground."
+  no-kit: "&cThat kit doesn't exist."
