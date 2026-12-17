@@ -148,9 +148,7 @@ public class NKPlayerkit extends JavaPlugin implements Listener, TabExecutor {
             }
         }
         if (dropped) p.sendMessage(msg("inventory-full"));
-    }
-
-    // ================= COMMANDS =================
+    }    // ================= COMMANDS =================
     @Override
     public boolean onCommand(CommandSender s, Command c, String l, String[] a) {
         if (a.length == 0) {
@@ -198,4 +196,103 @@ public class NKPlayerkit extends JavaPlugin implements Listener, TabExecutor {
                 km.save();
                 s.sendMessage(KitManager.color("&aDeleted."));
                 break;
-            case "setna
+            case "setname": case "seticon": case "setcooldown": case "setonetime":
+            case "setperm": case "setslot": {
+                if (a.length < 3) { help(s); break; }
+                Kit k = km.kits.get(a[1].toLowerCase());
+                if (k == null) { s.sendMessage(msg("no-kit")); break; }
+                try {
+                    switch (sub) {
+                        case "setname": k.displayName = String.join(" ", Arrays.copyOfRange(a, 2, a.length)); break;
+                        case "seticon": {
+                            String col = a[2].toUpperCase();
+                            Material m = Material.matchMaterial(col.endsWith("SHULKER_BOX") ? col : col + "_SHULKER_BOX");
+                            if (m == null) { s.sendMessage(KitManager.color("&cInvalid color (e.g. RED, BLUE, LIME, ORANGE, PURPLE, CYAN...)")); return true; }
+                            k.icon = m; break;
+                        }
+                        case "setcooldown": k.cooldown = KitManager.parseTime(a[2]); break;
+                        case "setonetime": k.oneTime = Boolean.parseBoolean(a[2]); break;
+                        case "setperm": k.permission = a[2]; break;
+                        case "setslot": k.slot = Integer.parseInt(a[2]); break;
+                    }
+                } catch (Exception ex) { s.sendMessage(KitManager.color("&cInvalid value.")); break; }
+                km.save();
+                s.sendMessage(KitManager.color("&aUpdated " + k.id));
+                break;
+            }
+            case "give": {
+                if (a.length < 3) { help(s); break; }
+                Player t = Bukkit.getPlayerExact(a[1]);
+                Kit k = km.kits.get(a[2].toLowerCase());
+                if (t == null || k == null) { s.sendMessage(KitManager.color("&cPlayer or kit not found.")); break; }
+                giveKit(t, k);
+                s.sendMessage(KitManager.color("&aGave kit to " + t.getName()));
+                break;
+            }
+            case "reset": {
+                if (a.length < 3) { help(s); break; }
+                @SuppressWarnings("deprecation")
+                org.bukkit.OfflinePlayer op = Bukkit.getOfflinePlayer(a[1]);
+                km.reset(op.getUniqueId(), a[2].toLowerCase());
+                s.sendMessage(KitManager.color("&aCooldown reset."));
+                break;
+            }
+            default: s.sendMessage(msg("no-kit"));
+        }
+        return true;
+    }
+
+    private int nextSlot() {
+        int rows = Math.max(3, Math.min(6, getConfig().getInt("gui.rows", 4)));
+        Set<Integer> used = km.kits.values().stream().map(k -> k.slot).collect(Collectors.toSet());
+        for (int i = 10; i < rows * 9 - 9; i++) {
+            if (i % 9 == 0 || i % 9 == 8) continue;
+            if (!used.contains(i)) return i;
+        }
+        return 0;
+    }
+
+    private List<ItemStack> captureInventory(Player p) {
+        List<ItemStack> list = new ArrayList<>();
+        PlayerInventory pi = p.getInventory();
+        for (ItemStack i : pi.getArmorContents()) if (i != null && i.getType() != Material.AIR) list.add(i.clone());
+        for (ItemStack i : pi.getStorageContents()) if (i != null && i.getType() != Material.AIR) list.add(i.clone());
+        ItemStack off = pi.getItemInOffHand();
+        if (off.getType() != Material.AIR) list.add(off.clone());
+        return list;
+    }
+
+    private void help(CommandSender s) {
+        for (String line : new String[]{
+                "&b&lNKPlayerkit &7- Admin commands",
+                "&f/kit create <id> &7- create a kit from your inventory",
+                "&f/kit update <id> &7- replace the kit contents with your inventory",
+                "&f/kit setname <id> <name> &7- e.g. &#FFB347&lDawn (supports &l bold and &#hex)",
+                "&f/kit seticon <id> <color> &7- shulker color (RED, LIME...)",
+                "&f/kit setcooldown <id> <1d2h30m | 0>",
+                "&f/kit setonetime <id> <true|false>",
+                "&f/kit setperm <id> <permission>",
+                "&f/kit setslot <id> <slot>",
+                "&f/kit delete <id>  &7| &f/kit list &7| &f/kit reload",
+                "&f/kit give <player> <id>  &7| &f/kit reset <player> <id>"}) s.sendMessage(KitManager.color(line));
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) {
+        List<String> out = new ArrayList<>();
+        boolean admin = s.hasPermission("nkplayerkit.admin");
+        if (a.length == 1) {
+            out.addAll(km.kits.keySet());
+            if (admin) out.addAll(Arrays.asList("create", "update", "delete", "list", "reload", "setname", "seticon", "setcooldown", "setonetime", "setperm", "setslot", "give", "reset", "help"));
+        } else if (a.length == 2 && admin) {
+            if (a[0].equalsIgnoreCase("give") || a[0].equalsIgnoreCase("reset")) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+            else out.addAll(km.kits.keySet());
+        } else if (a.length == 3 && admin) {
+            if (a[0].equalsIgnoreCase("give") || a[0].equalsIgnoreCase("reset")) out.addAll(km.kits.keySet());
+            if (a[0].equalsIgnoreCase("seticon")) out.addAll(Arrays.asList("RED", "BLUE", "LIME", "ORANGE", "PURPLE", "CYAN", "PINK", "YELLOW", "WHITE", "BLACK", "LIGHT_BLUE", "GREEN", "MAGENTA", "GRAY", "LIGHT_GRAY", "BROWN"));
+            if (a[0].equalsIgnoreCase("setonetime")) out.addAll(Arrays.asList("true", "false"));
+        }
+        String last = a[a.length - 1].toLowerCase();
+        return out.stream().filter(x -> x.toLowerCase().startsWith(last)).collect(Collectors.toList());
+    }
+        }
