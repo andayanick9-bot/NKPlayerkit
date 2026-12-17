@@ -20,12 +20,15 @@ import java.util.stream.Collectors;
 
 public class NKPlayerkit extends JavaPlugin implements Listener, TabExecutor {
     private KitManager km;
+    private KitEditor editor;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         km = new KitManager(this);
         km.load();
+        editor = new KitEditor(km);
+        Bukkit.getPluginManager().registerEvents(editor, this);
         getCommand("kit").setExecutor(this);
         getCommand("kit").setTabCompleter(this);
         Bukkit.getPluginManager().registerEvents(this, this);
@@ -138,17 +141,23 @@ public class NKPlayerkit extends JavaPlugin implements Listener, TabExecutor {
         for (ItemStack orig : k.items) {
             ItemStack it = orig.clone();
             String n = it.getType().name();
-            if (n.endsWith("_HELMET") && pi.getHelmet() == null) { pi.setHelmet(it); continue; }
-            if (n.endsWith("_CHESTPLATE") && pi.getChestplate() == null) { pi.setChestplate(it); continue; }
-            if (n.endsWith("_LEGGINGS") && pi.getLeggings() == null) { pi.setLeggings(it); continue; }
-            if (n.endsWith("_BOOTS") && pi.getBoots() == null) { pi.setBoots(it); continue; }
-            for (ItemStack left : pi.addItem(it).values()) {
-                p.getWorld().dropItemNaturally(p.getLocation(), left);
-                dropped = true;
-            }
+            if (n.endsWith("_HELMET")) { ItemStack old = pi.getHelmet(); pi.setHelmet(it); if (old != null) dropped |= give(p, old); continue; }
+            if (n.endsWith("_CHESTPLATE")) { ItemStack old = pi.getChestplate(); pi.setChestplate(it); if (old != null) dropped |= give(p, old); continue; }
+            if (n.endsWith("_LEGGINGS")) { ItemStack old = pi.getLeggings(); pi.setLeggings(it); if (old != null) dropped |= give(p, old); continue; }
+            if (n.endsWith("_BOOTS")) { ItemStack old = pi.getBoots(); pi.setBoots(it); if (old != null) dropped |= give(p, old); continue; }
+            dropped |= give(p, it);
         }
         if (dropped) p.sendMessage(msg("inventory-full"));
-    }    // ================= COMMANDS =================
+    }
+
+    private boolean give(Player p, ItemStack it) {
+        boolean dropped = false;
+        for (ItemStack left : p.getInventory().addItem(it).values()) {
+            p.getWorld().dropItemNaturally(p.getLocation(), left);
+            dropped = true;
+        }
+        return dropped;
+            }    // ================= COMMANDS =================
     @Override
     public boolean onCommand(CommandSender s, Command c, String l, String[] a) {
         if (a.length == 0) {
@@ -189,6 +198,13 @@ public class NKPlayerkit extends JavaPlugin implements Listener, TabExecutor {
                 k.items = captureInventory(p);
                 km.save();
                 s.sendMessage(KitManager.color("&aSaved kit &f" + id + " &a(" + k.items.size() + " items). More settings: /kit help"));
+                break;
+            }
+            case "edit": {
+                if (!(s instanceof Player) || a.length < 2) { s.sendMessage("/kit edit <id>"); break; }
+                Kit k = km.kits.get(a[1].toLowerCase());
+                if (k == null) { s.sendMessage(msg("no-kit")); break; }
+                editor.open((Player) s, k);
                 break;
             }
             case "delete":
@@ -267,6 +283,7 @@ public class NKPlayerkit extends JavaPlugin implements Listener, TabExecutor {
                 "&b&lNKPlayerkit &7- Admin commands",
                 "&f/kit create <id> &7- create a kit from your inventory",
                 "&f/kit update <id> &7- replace the kit contents with your inventory",
+                "&f/kit edit <id> &7- open an editor to add or remove items",
                 "&f/kit setname <id> <name> &7- e.g. &#FFB347&lDawn (supports &l bold and &#hex)",
                 "&f/kit seticon <id> <color> &7- shulker color (RED, LIME...)",
                 "&f/kit setcooldown <id> <1d2h30m | 0>",
@@ -283,7 +300,7 @@ public class NKPlayerkit extends JavaPlugin implements Listener, TabExecutor {
         boolean admin = s.hasPermission("nkplayerkit.admin");
         if (a.length == 1) {
             out.addAll(km.kits.keySet());
-            if (admin) out.addAll(Arrays.asList("create", "update", "delete", "list", "reload", "setname", "seticon", "setcooldown", "setonetime", "setperm", "setslot", "give", "reset", "help"));
+            if (admin) out.addAll(Arrays.asList("create", "update", "edit", "delete", "list", "reload", "setname", "seticon", "setcooldown", "setonetime", "setperm", "setslot", "give", "reset", "help"));
         } else if (a.length == 2 && admin) {
             if (a[0].equalsIgnoreCase("give") || a[0].equalsIgnoreCase("reset")) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
             else out.addAll(km.kits.keySet());
@@ -295,4 +312,4 @@ public class NKPlayerkit extends JavaPlugin implements Listener, TabExecutor {
         String last = a[a.length - 1].toLowerCase();
         return out.stream().filter(x -> x.toLowerCase().startsWith(last)).collect(Collectors.toList());
     }
-        }
+}
